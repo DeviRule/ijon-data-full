@@ -254,16 +254,13 @@ static void mainLoop(bool video, bool trace)
             engine.writeData(0x07a0, 0);
         }
         if(engine.readData(0x0e) == 0x0b){
-            IJON_CTX(0xdead); // context: Mario died
             return;
         }
         if(engine.readData(0xb5) > 0x01){
-            IJON_CTX(0xbeef); // context: Mario fell below screen
             return;
         }
         if(world_pos > 44 && !hammertime){
             hammertime = true;
-            IJON_CTX(0x1337); // context: Mario can now jump
         }
         if(world_pos == last_world_pos){
             idle += 1;
@@ -272,7 +269,6 @@ static void mainLoop(bool video, bool trace)
             last_world_pos = world_pos;
         }
         if(hammertime && idle > 4){
-            IJON_CTX(0x4444); // context: Mario is stuck
             return;
         }
         IJON_CMP(engine.readData(0x1d), 0x03); // Expose solid surface assertion
