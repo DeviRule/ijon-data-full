@@ -327,15 +327,15 @@ static void mainLoop(bool video, bool trace)
 				}
 
 				uint64_t screen  = (uint64_t)engine.readData(0x6d);
-				uint64_t pos  = (uint64_t)engine.readData(0x86);å
+				uint64_t pos  = (uint64_t)engine.readData(0x86);
 				uint64_t world_pos = screen*255 + pos;
 
 				uint64_t pos_y = ((uint64_t)engine.readData(0x00CE))*((uint64_t)engine.readData(0x00B5));
 				 // --- IJON: Reward unique y-coordinates (vertical exploration) ---
-				 IJON_SET((int)pos_y);
+				IJON_SET((int)pos_y);
 
 				 // --- IJON: Reward maximizing rightward progress (x/world_pos) ---
-				 IJON_MAX((unsigned long long)world_pos);
+				IJON_MAX((unsigned long long)world_pos);
 
 				if(trace && frame%4 == 0){
 					printf("%d,%d\n", world_pos, pos_y);
