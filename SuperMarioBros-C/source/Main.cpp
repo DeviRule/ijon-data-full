@@ -180,105 +180,192 @@ static void mainLoop(bool video, bool trace)
 
     bool running = true;
     int progStartTime = 0;
-    if(video) { progStartTime = SDL_GetTicks(); }
+		if(video) { progStartTime = SDL_GetTicks(); }
     int frame = 0;
-    int sleep = 100;
-    int enter = 0;
+		int sleep = 100;
+		int enter = 0;
 
-    uint64_t last_world_pos = 0xffffffff;
-    uint64_t idle = 0;
-    bool hammertime = false;
+		uint64_t last_world_pos = 0xffffffff;
+		uint64_t idle = 0;
+		bool hammertime = false;
 
-    // IJON: Expose the level to the fuzzer (reward unique levels)
-    IJON_SET(level);
+		//__AFL_INIT();
 
     while (running || video)
     {
-        if(sleep == 0){
-            if(enter==0){
-                enter = 1;
-                engine.writeData(0x0760, level);
-            } else {
-                uint8_t ch;
-                if(read(STDIN_FILENO, &ch, 1) <1 ){
-                    running = false;
-                    if(!video){
-                        break;
-                    }
-                }else{
-                    sleep = ch;
-                    keys[0] = !keys[0];
-                }
-            }
-        } else {
-            sleep --;
-        }
+				if(video){
+					SDL_Event event;
+					while (SDL_PollEvent(&event))
+					{
+							switch (event.type)
+							{
+							case SDL_QUIT:
+									running = false;
+									break;
+							case SDL_WINDOWEVENT:
+									switch (event.window.event)
+									{
+									case SDL_WINDOWEVENT_CLOSE:
+											running = false;
+											break;
+									}
+									break;
 
-        Controller& controller1 = engine.getController1();
+							default:
+									break;
+							}
+					}
+				}
 
-        if(running){
-            controller1.setButtonState(BUTTON_A,      keys[0] && hammertime);
-            controller1.setButtonState(BUTTON_B,      enter && sleep && 1);
-            controller1.setButtonState(BUTTON_RIGHT,  enter && sleep && 1);
-            controller1.setButtonState(BUTTON_START,  enter);
+				if(sleep == 0){
+					if(enter==0){
+						enter = 1;
+						engine.writeData(0x0760, level);
+					} else {
+						uint8_t ch;
+						if(read(STDIN_FILENO, &ch, 1) <1 ){
+							running = false;
+							if(!video){
+								break;
+							}
+						}else{
+							sleep = ch;
+							//uint8_t key = ch%2;
+							keys[0] = !keys[0];
+						}
+					}
+				} else {
+					sleep --;
+				}
 
-            // IJON: Expose button state patterns
-            IJON_SET(keys[0]);
-            IJON_SET(enter);
-            IJON_SET(sleep);
+				Controller& controller1 = engine.getController1();
 
-            engine.update();
-        }
+				if(running){
+					controller1.setButtonState(BUTTON_A,			keys[0] && hammertime);
+					controller1.setButtonState(BUTTON_B,			enter && sleep && 1);
+					controller1.setButtonState(BUTTON_RIGHT,	enter && sleep && 1);
+					controller1.setButtonState(BUTTON_START, enter);
+					engine.update();
+				}
 
-        uint64_t screen  = (uint64_t)engine.readData(0x6d);
-        uint64_t pos     = (uint64_t)engine.readData(0x86);
-        uint64_t world_pos = screen*255 + pos;
 
-        uint64_t pos_y = ((uint64_t)engine.readData(0x00CE))*((uint64_t)engine.readData(0x00B5));
+        //const Uint8* sdl_keys = SDL_GetKeyboardState(NULL);
+        //Controller& controller1 = engine.getController1();
+        //controller1.setButtonState(BUTTON_A, sdl_keys[SDL_SCANCODE_X]);
+        //controller1.setButtonState(BUTTON_B, sdl_keys[SDL_SCANCODE_Y]);
+        //controller1.setButtonState(BUTTON_SELECT, sdl_keys[SDL_SCANCODE_BACKSPACE]);
+				//controller1.setButtonState(BUTTON_START, sdl_keys[SDL_SCANCODE_RETURN]);
+        //controller1.setButtonState(BUTTON_UP, sdl_keys[SDL_SCANCODE_UP]);
+        //controller1.setButtonState(BUTTON_DOWN, sdl_keys[SDL_SCANCODE_DOWN]);
+        //controller1.setButtonState(BUTTON_LEFT, sdl_keys[SDL_SCANCODE_LEFT]);
+        //controller1.setButtonState(BUTTON_RIGHT, sdl_keys[SDL_SCANCODE_RIGHT]);
+        //controller1.setButtonState(BUTTON_RIGHT, sdl_keys[SDL_SCANCODE_RIGHT]);
+				//printf("ENTER: %d\n", enter);
 
-        // IJON: Expose Mario's progress horizontally and vertically
-        IJON_MAX(world_pos); // reward maximizing horizontal progress
-        IJON_MIN(pos_y);     // reward minimizing vertical position (falling is bad)
+        //if (keys[SDL_SCANCODE_R])
+        //{
+        //    // Reset
+        //    engine.reset();
+        //}
+        //if (keys[SDL_SCANCODE_ESCAPE])
+        //{
+        //    // quit
+        //    running = false;
+        //    break;
+        //}
+        //if (keys[SDL_SCANCODE_F])
+        //{
+        //    SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+        //}
 
-        // IJON: Expose unique world positions
-        IJON_SET(world_pos);
 
-        // IJON: Expose idleness (encourage minimizing idle)
-        IJON_MIN(idle);
 
-        if(trace && frame%4 == 0){
-            printf("%d,%d\n", world_pos, pos_y);
-        }
+				if(video){
 
-        if(engine.readData(0x07A0) > 0){ //skip pre level timer
-            engine.writeData(0x07a0, 0);
-        }
-        if(engine.readData(0x0e) == 0x0b){
-            return;
-        }
-        if(engine.readData(0xb5) > 0x01){
-            return;
-        }
-        if(world_pos > 44 && !hammertime){
-            hammertime = true;
-        }
-        if(world_pos == last_world_pos){
-            idle += 1;
-        }else{
-            idle = 0;
-            last_world_pos = world_pos;
-        }
-        if(hammertime && idle > 4){
-            return;
-        }
-        IJON_CMP(engine.readData(0x1d), 0x03); // Expose solid surface assertion
+					const Uint8* sdl_keys = SDL_GetKeyboardState(NULL);
+					if (sdl_keys[SDL_SCANCODE_ESCAPE])
+					{
+							// quit
+							running = false;
+							break;
+					}
+					engine.render(renderBuffer);
 
+					SDL_UpdateTexture(texture, NULL, renderBuffer, sizeof(uint32_t) * RENDER_WIDTH);
+
+					SDL_RenderClear(renderer);
+
+					// Render the screen
+					SDL_RenderSetLogicalSize(renderer, RENDER_WIDTH, RENDER_HEIGHT);
+					SDL_RenderCopy(renderer, texture, NULL, NULL);
+
+					// Render scanlines
+					//
+					if (Configuration::getScanlinesEnabled())
+					{
+							SDL_RenderSetLogicalSize(renderer, RENDER_WIDTH * 3, RENDER_HEIGHT * 3);
+							SDL_RenderCopy(renderer, scanlineTexture, NULL, NULL);
+					}
+
+					SDL_RenderPresent(renderer);
+
+        /**
+         * Ensure that the framerate stays as close to the desired FPS as possible. If the frame was rendered faster, then delay. 
+         * If the frame was slower, reset time so that the game doesn't try to "catch up", going super-speed.
+         */
+					int now = SDL_GetTicks();
+					int delay = progStartTime + int(double(frame) * double(MS_PER_SEC) / double(Configuration::getFrameRate())) - now;
+					if(delay > 0) 
+					{
+							SDL_Delay(delay);
+					}
+					else 
+					{
+							frame = 0;
+							progStartTime = now;
+					}
+				}
+
+				uint64_t screen  = (uint64_t)engine.readData(0x6d);
+				uint64_t pos  = (uint64_t)engine.readData(0x86);å
+				uint64_t world_pos = screen*255 + pos;
+
+				uint64_t pos_y = ((uint64_t)engine.readData(0x00CE))*((uint64_t)engine.readData(0x00B5));
+				 // --- IJON: Reward unique y-coordinates (vertical exploration) ---
+				 IJON_SET((int)pos_y);
+
+				 // --- IJON: Reward maximizing rightward progress (x/world_pos) ---
+				 IJON_MAX((unsigned long long)world_pos);
+
+				if(trace && frame%4 == 0){
+					printf("%d,%d\n", world_pos, pos_y);
+				}
+				//if(engine.readData(0x1d) == 0x0){ //on a solid surface
+					//std::cout<<"world pos: "<<world_pos/16<<std::endl;
+				//}
+
+
+
+				if(engine.readData(0x07A0) > 0){ //skip pre level timer
+					engine.writeData(0x07a0, 0);
+				}
+				if(engine.readData(0x0e) == 0x0b){return;} //exit if dead
+				if(engine.readData(0xb5) > 0x01){return;} //exit if falling below screen
+				if(world_pos > 44 && !hammertime){
+					hammertime = true;
+				}
+				if(world_pos == last_world_pos){
+					idle += 1;
+				}else{ idle = 0; last_world_pos = world_pos; }
+				if(hammertime && idle > 4){return;} //lazy bastard
+				assert(engine.readData(0x1d) != 0x03);
         frame++;
     }
 }
 
 int main(int argc, char** argv)
 {
+		//ijon_map_set(0);
 		bool video = false;
 		bool trace = false;
 		if(argc > 3){
